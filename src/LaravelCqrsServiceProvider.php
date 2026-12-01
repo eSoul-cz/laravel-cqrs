@@ -53,9 +53,8 @@ class LaravelCqrsServiceProvider extends PackageServiceProvider
         $commandsRegister = $this->loadManualRegistrations('commands');
         $queriesRegister = $this->loadManualRegistrations('queries');
 
-        if ( ! empty($cacheDirectory)) {
-            Discovery::setCacheDirectory($cacheDirectory);
-        }
+        // Always set, so a disabled cache also resets a directory configured by an earlier application boot in the same process
+        Discovery::setCacheDirectory($cacheDirectory);
 
         // Register the command bus and query bus as singletons in the Laravel service container
         $this->app->singleton(CommandBusInterface::class, function (Application $app) use ($discover, $discoverPaths, $commandsRegister): CommandBusInterface {
@@ -137,19 +136,23 @@ class LaravelCqrsServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * @return array{discover:bool, cacheDirectory:string, paths:array{base_namespace:non-empty-string, path:non-empty-string}[]}
+     * @return array{discover:bool, cacheDirectory:non-empty-string|null, paths:array{base_namespace:non-empty-string, path:non-empty-string}[]}
      */
     private function getDiscoveryConfig(): array {
-        /** @var array{enabled?:bool, cache_dir?:string, paths?:array<string, array{base_namespace?:string, path?:string}>|null}|null $discoveryConfig */
+        /** @var array{enabled?:bool, cache_dir?:string|false|null, paths?:array<string, array{base_namespace?:string, path?:string}>|null}|null $discoveryConfig */
         $discoveryConfig = config('cqrs.discovery');
 
         $discover = false;
-        $cacheDirectory = storage_path('framework/cache/cqrs/discovery');
+        $cacheDirectory = null;
         /** @var array{base_namespace:non-empty-string, path:non-empty-string}[] $discoverPaths */
         $discoverPaths = [];
         if (is_array($discoveryConfig)) {
             $discover = $discoveryConfig['enabled'] ?? true;
-            $cacheDirectory = $discoveryConfig['cache_dir'] ?? $cacheDirectory;
+            // A missing key falls back to the default directory; an explicit null, false or empty string disables the discovery cache
+            $configuredCacheDirectory = array_key_exists('cache_dir', $discoveryConfig)
+                ? $discoveryConfig['cache_dir']
+                : storage_path('framework/cache/cqrs/discovery');
+            $cacheDirectory = empty($configuredCacheDirectory) ? null : $configuredCacheDirectory;
 
             // Validate and prepare discovery paths
             if (array_key_exists('paths', $discoveryConfig) && is_array($discoveryConfig['paths'])) {
