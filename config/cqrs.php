@@ -28,6 +28,10 @@ return [
      */
     'discovery' => [
         'enabled' => true,
+        /**
+         * Directory for the discovery cache. Set to null to disable the cache. When the key is missing, storage/framework/cache/cqrs/discovery is used.
+         * The cache is safe to share between parallel processes (e.g. parallel test runners).
+         */
         'cache_dir' => storage_path('framework/cache/discovery'),
         'paths' => [
             'base' => [

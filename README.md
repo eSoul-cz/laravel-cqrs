@@ -94,6 +94,12 @@ On boot, the package scans these paths for handlers marked with:
 
 Discovered handlers are registered into the Laravel container and mapped into the corresponding bus.
 
+`cache_dir` stores the discovered handler lists, so they are not rebuilt on every boot. The cache is rebuilt automatically when a file in a discovery path is added, removed or modified, and it is safe to share between parallel processes such as parallel test runners. Set `cache_dir` to `null` to disable the cache; when the key is missing, `storage_path('framework/cache/cqrs/discovery')` is used. For example, to disable it in tests:
+
+```php
+'cache_dir' => env('APP_ENV') === 'testing' ? null : storage_path('framework/cache/discovery'),
+```
+
 ### Manual registration
 
 If you do not want discovery for some handlers, or you need explicit registration, use:
