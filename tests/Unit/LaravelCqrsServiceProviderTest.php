@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use Esoul\Cqrs\Contracts\CommandBusInterface;
 use Esoul\Cqrs\Contracts\QueryBusInterface;
+use Esoul\Cqrs\Helpers\Discovery;
 use Esoul\LaravelCqrs\LaravelCqrsServiceProvider;
 use Illuminate\Foundation\Application;
 use InvalidArgumentException;
@@ -83,6 +84,32 @@ class LaravelCqrsServiceProviderTest extends TestCase
 
         $this->assertIsArray($cacheFiles);
         $this->assertCount(2, $cacheFiles);
+    }
+
+    public function test_provider_disables_discovery_cache_when_cache_directory_is_null(): void {
+        // A cache directory left behind by an earlier application boot in the same process
+        $earlierCacheDirectory = sys_get_temp_dir() . '/laravel-cqrs-cache-' . bin2hex(random_bytes(8));
+        Discovery::setCacheDirectory($earlierCacheDirectory);
+
+        $app = $this->createApplication([
+            ...$this->discoveryConfig(),
+            'discovery' => [
+                ...$this->discoveryConfig()['discovery'],
+                'cache_dir' => null,
+            ],
+        ]);
+        $this->bootPackage($app);
+
+        $app->make(CommandBusInterface::class);
+        $app->make(QueryBusInterface::class);
+
+        try {
+            $this->assertSame([], glob($earlierCacheDirectory . '/*'));
+            $this->assertSame([], glob($app->storagePath('framework/cache') . '/*/discovery_*.php') ?: []);
+            $this->assertSame([], glob($app->storagePath('framework/cache') . '/*/*/discovery_*.php') ?: []);
+        } finally {
+            rmdir($earlierCacheDirectory);
+        }
     }
 
     public function test_provider_rejects_invalid_discovery_path_configuration(): void {
